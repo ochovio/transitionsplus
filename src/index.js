@@ -4,15 +4,10 @@ import { setLocale, t, num, translatePage } from "./i18n.js";
 
 const SDK_URL = "https://new.express.adobe.com/static/add-on-sdk/sdk.js";
 
-// El SDK sólo existe dentro de Adobe Express. Fuera de Express (pruebas locales)
-// el add-on sigue funcionando y ofrece descargar el video en lugar de insertarlo.
-let addOnUISdk = null;
-try {
-    addOnUISdk = (await import(SDK_URL)).default;
-    await addOnUISdk.ready;
-} catch {
-    addOnUISdk = null;
-}
+// El SDK sólo existe dentro de Adobe Express. El panel se dibuja primero (en el idioma del
+// navegador) y luego se conecta al SDK sin bloquear: si falla o tarda, el add-on sigue
+// funcionando y ofrece descargar el video en lugar de insertarlo.
+const loadSdk = async () => (await import(SDK_URL)).default;
 
 // ==== PANEL ==== (todo lo que sigue se copia tal cual a playground/iframe.js)
 
@@ -20,11 +15,41 @@ const $ = (id) => document.getElementById(id);
 
 // ---------- Idioma ----------
 // Express informa su idioma (p. ej. "es-ES"); fuera de Express se usa el del navegador.
-setLocale(addOnUISdk?.app?.ui?.locale || navigator.language);
-addOnUISdk?.app?.on?.("localechange", (data) => {
-    setLocale(data?.locale || addOnUISdk.app.ui.locale);
+// Mientras no haya SDK se usa el idioma del navegador (inglés si no está traducido).
+let addOnUISdk = null;
+safe(() => setLocale(navigator.language));
+
+function safe(fn) {
+    try {
+        return fn();
+    } catch (e) {
+        console.warn("TransitionsPlus+:", e);
+    }
+}
+
+// Conecta con Adobe Express. Nunca deja el panel vacío: ante cualquier error se queda
+// con el idioma del navegador y el modo de descarga.
+async function connectSdk() {
+    try {
+        const sdk = await loadSdk();
+        await Promise.race([
+            sdk.ready,
+            new Promise((_, reject) => setTimeout(() => reject(new Error("SDK ready timeout")), 15000)),
+        ]);
+        addOnUISdk = sdk;
+        safe(() => setLocale(sdk.app?.ui?.locale || navigator.language));
+        safe(() =>
+            sdk.app?.on?.("localechange", (data) => {
+                safe(() => setLocale(data?.locale || sdk.app?.ui?.locale));
+                renderTexts();
+            })
+        );
+    } catch (e) {
+        console.warn("TransitionsPlus+: sin SDK de Adobe Express", e);
+    }
     renderTexts();
-});
+    refresh(true);
+}
 
 const state = {
     a: null,
@@ -58,7 +83,7 @@ function setupDrop(key) {
             drop.classList.remove("ready");
         }
         renderTexts();
-refresh(true);
+        refresh(true);
     };
     input.addEventListener("change", () => handle(input.files[0]));
     drop.addEventListener("dragover", (e) => {
@@ -291,3 +316,4 @@ $("cancelBtn").addEventListener("click", () => state.abort?.abort());
 
 renderTexts();
 refresh(true);
+connectSdk();

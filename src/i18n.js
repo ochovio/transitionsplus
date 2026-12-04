@@ -212,7 +212,7 @@ let currentLocale = "en-US";
 
 // "es-ES" -> "es", "pt-BR" -> "pt", "zh-Hans-CN" -> "zh" (sin traducir => inglés)
 export function setLocale(locale) {
-    currentLocale = locale || "en-US";
+    currentLocale = typeof locale === "string" && locale ? locale : "en-US";
     const lang = currentLocale.split("-")[0].toLowerCase();
     current = MESSAGES[lang] ? lang : FALLBACK;
     document.documentElement.lang = current;

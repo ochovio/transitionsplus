@@ -37,6 +37,7 @@ let js = `// TransitionsPlus+: pestaña "Iframe JS" del Code Playground.
 // Junta vendor/fix-webm-duration.js, i18n.js, transitions.js, engine.js e index.js sin
 // import/export entre archivos. El panel arranca cuando addOnUISdk está listo.
 import addOnUISdk from "https://new.express.adobe.com/static/add-on-sdk/sdk.js";
+const loadSdk = async () => addOnUISdk;
 `;
 for (const [name, code] of parts) js += `\n// ===================== ${name} =====================\n${code.trim()}\n`;
 js += `\n// ===================== index.js =====================\naddOnUISdk.ready.then(() => {\n${indent(panel)}\n});\n`;
