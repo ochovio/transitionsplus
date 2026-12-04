@@ -1,0 +1,17 @@
+/* TransitionsPlus+ · tema de color propuesto para src/styles.css (no aplicado).
+   Reemplaza el bloque :root actual; el resto de styles.css ya usa estas variables. */
+:root {
+    --accent: #4B4FE0;        /* Índigo de marca (antes #5258e4) */
+    --accent-hover: #3B3FC4;
+    --accent-soft: #EEEFFF;   /* fondo de clips listos y botón secundario hover (hoy #eef0ff fijo) */
+    --brand-gradient: linear-gradient(135deg, #4B4FE0 0%, #4B4FE0 42%, #FF4F7B 58%, #FFB547 100%);
+    --text: #14152B;          /* Tinta */
+    --muted: #6B6C80;
+    --line: #E3E3EE;
+    --bg-soft: #F6F6FB;       /* Papel */
+    font-family: "adobe-clean", -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--text);
+    font-size: 14px;
+}
+/* Opcional: barra de progreso con el degradado de marca */
+#progressBar { background: var(--brand-gradient); }

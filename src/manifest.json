@@ -1,0 +1,26 @@
+{
+    "testId": "37e9ed25-bde5-40e9-b891-049bf2071b4b",
+    "name": "TransitionsPlus",
+    "version": "1.1.0",
+    "manifestVersion": 2,
+    "requirements": {
+        "apps": [
+            {
+                "name": "Express",
+                "apiVersion": 1
+            }
+        ]
+    },
+    "entryPoints": [
+        {
+            "type": "panel",
+            "id": "panel1",
+            "main": "index.html"
+        }
+    ],
+    "permissions": {
+        "sandbox": [
+            "allow-downloads"
+        ]
+    }
+}
