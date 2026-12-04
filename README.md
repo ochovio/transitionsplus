@@ -78,6 +78,10 @@ TransitionsPlus+ is free. If it helps you, you can buy me a coffee on [Ko-fi](ht
 
 Issues and pull requests are welcome. Please keep the UI strings in `src/i18n.js` and regenerate `playground/` before opening a pull request.
 
+## Privacy
+
+TransitionsPlus+ collects no data: videos are processed in your browser and never uploaded. See [PRIVACY.md](PRIVACY.md).
+
 ## License
 
 The source code is released under the [MIT License](LICENSE). Third-party code is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
@@ -108,5 +112,7 @@ En Adobe Express activa el modo de desarrollo de add-ons, abre **Add-ons > Your 
 **Autor:** creado por **Octavio Astudillo Reyes** (ochovio), autor de la idea.
 
 **Apoya el proyecto:** TransitionsPlus+ es gratis. Si te sirve, puedes invitarme un café en [Ko-fi](https://ko-fi.com/ochovio).
+
+**Privacidad:** no recopila datos; los videos se procesan en tu navegador ([PRIVACY.md](PRIVACY.md)).
 
 **Licencia:** el código es MIT ([LICENSE](LICENSE)). El nombre "TransitionsPlus+" y el logo, ícono e imágenes de `marca/` no están bajo la licencia MIT: si publicas una versión derivada, usa otro nombre y otro ícono. Adobe y Adobe Express son marcas de Adobe; este proyecto no está afiliado ni respaldado por Adobe.
