@@ -17,16 +17,17 @@
                 <h2 data-i18n="h.clips"></h2>
                 <div class="clips">
                     <label class="drop" id="dropA">
-                        <input type="file" accept="video/*" id="fileA" />
+                        <input type="file" accept="video/*,image/*" id="fileA" />
                         <span class="tag">A</span>
                         <span class="drop-text" id="infoA"></span>
                     </label>
                     <label class="drop" id="dropB">
-                        <input type="file" accept="video/*" id="fileB" />
+                        <input type="file" accept="video/*,image/*" id="fileB" />
                         <span class="tag">B</span>
                         <span class="drop-text" id="infoB"></span>
                     </label>
                 </div>
+                <p class="muted small" data-i18n="clips.hint"></p>
             </section>
 
             <section>
@@ -51,7 +52,36 @@
                     <input type="range" id="handle" min="0.2" max="3" step="0.1" value="1" />
                     <output id="handleOut"></output>
                 </label>
-                <label class="row check"><input type="checkbox" id="audio" checked /> <span data-i18n="audio"></span></label>
+                <label class="row" id="stillRow" hidden>
+                    <span data-i18n="still"></span>
+                    <input type="range" id="still" min="1" max="10" step="0.5" value="3" />
+                    <output id="stillOut"></output>
+                </label>
+                <label class="row check" id="audioRow"><input type="checkbox" id="audio" checked /> <span data-i18n="audio"></span></label>
+            </section>
+
+            <section>
+                <h2 data-i18n="h.output"></h2>
+                <label class="row select">
+                    <span data-i18n="size"></span>
+                    <select id="size">
+                        <option value="auto" data-i18n="size.auto"></option>
+                        <option value="1920x1080" data-i18n="size.1920x1080"></option>
+                        <option value="1280x720" data-i18n="size.1280x720"></option>
+                        <option value="1080x1920" data-i18n="size.1080x1920"></option>
+                        <option value="1080x1350" data-i18n="size.1080x1350"></option>
+                        <option value="1080x1080" data-i18n="size.1080x1080"></option>
+                    </select>
+                </label>
+                <label class="row select">
+                    <span data-i18n="fit"></span>
+                    <select id="fit">
+                        <option value="cover" data-i18n="fit.cover"></option>
+                        <option value="blur" data-i18n="fit.blur"></option>
+                        <option value="contain" data-i18n="fit.contain"></option>
+                    </select>
+                </label>
+                <p class="muted small" id="estimate" aria-live="polite"></p>
             </section>
 
             <section>

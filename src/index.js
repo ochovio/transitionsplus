@@ -1,5 +1,5 @@
 import { TRANSITIONS } from "./transitions.js";
-import { loadVideo, outputSize, run } from "./engine.js";
+import { loadClip, outputSize, run, drawFit, resultSeconds, bitrateFor } from "./engine.js";
 import { setLocale, t, num, translatePage } from "./i18n.js";
 
 const SDK_URL = "https://new.express.adobe.com/static/add-on-sdk/sdk.js";
@@ -72,9 +72,9 @@ function setupDrop(key) {
         if (!file) return;
         setInfo(key, ["clip.loading", {}]);
         try {
-            const v = await loadVideo(file);
+            const v = await loadClip(file, +$("still").value);
             state[key.toLowerCase()] = v;
-            setInfo(key, ["clip.info", { name: file.name, secs: () => num(v.duration) }]);
+            setInfo(key, [v.isStill ? "clip.image" : "clip.info", { name: file.name, secs: () => num(v.duration) }]);
             drop.classList.add("ready");
             drawStill();
         } catch (e) {
@@ -83,6 +83,7 @@ function setupDrop(key) {
             drop.classList.remove("ready");
         }
         renderTexts();
+        updateEstimate();
         refresh(true);
     };
     input.addEventListener("change", () => handle(input.files[0]));
@@ -109,7 +110,7 @@ function tr([key, params]) {
 
 function setInfo(key, msg) {
     state.info[key] = msg;
-    $(`info${key}`).textContent = msg ? tr(msg) : t(key === "A" ? "clip.a" : "clip.b");
+    renderInfo(key);
 }
 
 // ---------- Galería de transiciones con miniaturas animadas ----------
@@ -187,9 +188,49 @@ const mode = () => document.querySelector('input[name="mode"]:checked').value;
 const showSeconds = (id) => ($(`${id}Out`).textContent = `${num(+$(id).value)} s`);
 $("duration").addEventListener("input", () => showSeconds("duration"));
 $("handle").addEventListener("input", () => showSeconds("handle"));
+// Duración de las imágenes fijas: se aplica en vivo a los clips que sean imagen
+$("still").addEventListener("input", () => {
+    showSeconds("still");
+    for (const k of ["A", "B"]) {
+        const c = state[k.toLowerCase()];
+        if (c?.isStill) {
+            c.duration = +$("still").value;
+            renderInfo(k);
+        }
+    }
+    updateEstimate();
+});
+for (const id of ["duration", "handle", "size", "fit"]) $(id).addEventListener("input", () => {
+    updateEstimate();
+    if (id === "size" || id === "fit") drawStill();
+});
 document.querySelectorAll('input[name="mode"]').forEach((r) =>
-    r.addEventListener("change", () => ($("handleRow").hidden = mode() !== "segment"))
+    r.addEventListener("change", () => {
+        $("handleRow").hidden = mode() !== "segment";
+        updateEstimate();
+    })
 );
+
+// Muestra el tamaño, la duración y el peso aproximado del video que se va a crear
+function updateEstimate() {
+    const { a, b } = state;
+    const anyStill = a?.isStill || b?.isStill;
+    $("stillRow").hidden = !anyStill;
+    $("audioRow").hidden = !!(a?.isStill && b?.isStill);
+    if (!a || !b) {
+        $("estimate").textContent = "";
+        return;
+    }
+    const { w, h } = outputSize(a, $("size").value);
+    const secs = resultSeconds(a, b, +$("duration").value, mode(), +$("handle").value);
+    const mb = (bitrateFor(w, h) * secs) / 8e6;
+    $("estimate").textContent = t("estimate", { w, h, secs: num(secs), mb: num(Math.max(0.1, mb)) });
+}
+
+function renderInfo(key) {
+    const msg = state.info[key];
+    $(`info${key}`).textContent = msg ? tr(msg) : t(key === "A" ? "clip.a" : "clip.b");
+}
 
 function refresh(updateStatus = false) {
     const ready = state.a && state.b && !state.busy;
@@ -215,12 +256,14 @@ function renderTexts() {
     setInfo("B", state.info.B);
     showSeconds("duration");
     showSeconds("handle");
+    showSeconds("still");
+    updateEstimate();
     status(...state.lastStatus);
     refresh();
 }
 
 function sizeCanvas() {
-    const { w, h } = outputSize(state.a);
+    const { w, h } = outputSize(state.a, $("size").value);
     const c = $("preview");
     if (c.width !== w || c.height !== h) {
         c.width = w;
@@ -233,9 +276,8 @@ function drawStill() {
     sizeCanvas();
     const c = $("preview");
     const g = c.getContext("2d");
-    const v = state.a;
-    const s = Math.max(c.width / v.videoWidth, c.height / v.videoHeight);
-    g.drawImage(v, (c.width - v.videoWidth * s) / 2, (c.height - v.videoHeight * s) / 2, v.videoWidth * s, v.videoHeight * s);
+    g.clearRect(0, 0, c.width, c.height);
+    drawFit(g, state.a, c.width, c.height, $("fit").value);
 }
 
 function audioCtx() {
@@ -259,6 +301,7 @@ async function go(record) {
             b: state.b,
             canvas: $("preview"),
             transitionId: state.transition,
+            fit: $("fit").value,
             duration: +$("duration").value,
             mode: record ? mode() : "segment",
             handle: record ? +$("handle").value : 1,

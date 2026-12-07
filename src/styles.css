@@ -44,11 +44,17 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: 
 .row[hidden] { display: none; }
 .row output { text-align: right; font-variant-numeric: tabular-nums; }
 .row.check { display: flex; }
+.row.select { grid-template-columns: 72px 1fr; }
+select {
+    font: inherit; height: 30px; border: 1.5px solid var(--line); border-radius: 6px; padding: 0 6px;
+    background: #fff; color: var(--text); min-width: 0;
+}
+select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 fieldset.row-col { border: 0; padding: 0; margin: 0 0 8px; display: flex; flex-direction: column; gap: 4px; }
 legend { padding: 0; margin-bottom: 4px; }
 input[type="range"] { accent-color: var(--accent); width: 100%; }
 
-#preview { width: 100%; background: #111; border-radius: 8px; display: block; }
+#preview { width: auto; max-width: 100%; max-height: 340px; margin: 0 auto; background: #111; border-radius: 8px; display: block; }
 .progress { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 8px; }
 #progressBar { height: 100%; width: 0; background: var(--accent); transition: width 0.2s linear; }
 #status { margin: 8px 0; }

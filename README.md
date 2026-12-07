@@ -11,6 +11,8 @@ An [Adobe Express](https://www.adobe.com/express/) add-on that joins two video c
 - 12 animated transitions: crossfade, dip to black, white flash, soft wipe, push, slide up, zoom, circle, blur, quick spin, blinds and glitch.
 - Adjustable duration (0.2 to 3 s) and optional audio crossfade.
 - Output the full video (A + transition + B) or only the transition section.
+- Each clip can be a video or a still image (JPG, PNG, WebP) with an adjustable duration (1 to 10 s).
+- Choose the output size (same as clip A, 16:9, 9:16, 4:5, 1:1) and how to frame clips that don't match: fill and crop, blurred background or black bars. The panel shows the resulting size, length and estimated file size.
 - Everything runs in the browser: videos are never uploaded to a server.
 - UI in English, Spanish, Portuguese and French. It follows the Adobe Express language (`addOnUISdk.app.ui.locale`) and updates live on `localechange`. Other languages fall back to English.
 
@@ -63,7 +65,8 @@ Add an object with `id`, `name` and `draw(ctx, a, b, p, w, h, frame)` to `TRANSI
 
 - Rendering is real time: it takes as long as the resulting video.
 - Output is MP4 (H.264) in recent Chrome, Edge and Safari, and WebM in Firefox.
-- Max 1920 px on the long side, 30 fps, based on clip A's size.
+- 30 fps. "Same as clip A" keeps clip A's proportions with max 1920 px on the long side; presets go up to 1920×1080 / 1080×1920.
+- Images have no audio: with two images the video has no sound.
 - Outside Express (opening `index.html` directly) the video is downloaded instead of inserted.
 
 ## Author
@@ -96,7 +99,7 @@ Adobe and Adobe Express are trademarks of Adobe. This project is not affiliated 
 
 TransitionsPlus+ es un add-on para Adobe Express que une dos clips de video con una transición profesional y agrega el resultado a tu proyecto.
 
-**Qué hace:** 12 transiciones animadas, duración ajustable (0,2 a 3 s), cruce de audio opcional, y salida como video completo (A + transición + B) o solo el tramo de la transición. Todo se procesa en el navegador; los videos no se suben a ningún servidor. El panel está en español, inglés, portugués y francés y usa el idioma de Adobe Express.
+**Qué hace:** 12 transiciones animadas, duración ajustable (0,2 a 3 s), cruce de audio opcional, y salida como video completo (A + transición + B) o solo el tramo de la transición. Desde la 1.2.0 cada clip puede ser un video o una imagen (JPG, PNG, WebP, de 1 a 10 s), y eliges el tamaño del video resultante (igual que A, 16:9, 9:16, 4:5, 1:1) y el encuadre (llenar, fondo desenfocado o barras negras). Todo se procesa en el navegador; los videos no se suben a ningún servidor. El panel está en español, inglés, portugués y francés y usa el idioma de Adobe Express.
 
 **Probarlo con la CLI** (Node 18+):
 

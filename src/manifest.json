@@ -1,7 +1,7 @@
 {
     "testId": "37e9ed25-bde5-40e9-b891-049bf2071b4b",
     "name": "TransitionsPlus",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "manifestVersion": 2,
     "requirements": {
         "apps": [
@@ -15,12 +15,12 @@
         {
             "type": "panel",
             "id": "panel1",
-            "main": "index.html"
+            "main": "index.html",
+            "permissions": {
+                "sandbox": [
+                    "allow-downloads"
+                ]
+            }
         }
-    ],
-    "permissions": {
-        "sandbox": [
-            "allow-downloads"
-        ]
-    }
+    ]
 }

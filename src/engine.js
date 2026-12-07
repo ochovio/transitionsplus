@@ -9,6 +9,22 @@ import { t } from "./i18n.js";
 export const FPS = 30;
 const MAX_LONG_SIDE = 1920;
 
+export const isImageFile = (file) =>
+    /^image\//.test(file.type) || /\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(file.name);
+
+// Carga un video o una imagen. Las imágenes se envuelven en StillClip, que imita la
+// interfaz de <video> (duration, currentTime, play, pause, ended) para que el motor las
+// trate igual que un clip.
+export function loadClip(file, stillSeconds = 3) {
+    return isImageFile(file) ? loadImage(file, stillSeconds) : loadVideo(file);
+}
+
+function loadError(file) {
+    const err = new Error(t("err.load", { name: file.name }));
+    err.i18n = ["err.load", { name: file.name }]; // para retraducirlo si cambia el idioma
+    return err;
+}
+
 export function loadVideo(file) {
     return new Promise((resolve, reject) => {
         const v = document.createElement("video");
@@ -17,17 +33,76 @@ export function loadVideo(file) {
         v.crossOrigin = "anonymous";
         v.src = URL.createObjectURL(file);
         v.onloadeddata = () => resolve(v);
-        v.onerror = () => {
-            const err = new Error(t("err.load", { name: file.name }));
-            err.i18n = ["err.load", { name: file.name }]; // para retraducirlo si cambia el idioma
-            reject(err);
-        };
+        v.onerror = () => reject(loadError(file));
     });
 }
 
-export function outputSize(video, maxLongSide = MAX_LONG_SIDE) {
-    let w = video.videoWidth || 1280;
-    let h = video.videoHeight || 720;
+export async function loadImage(file, seconds) {
+    const img = new Image();
+    img.src = URL.createObjectURL(file);
+    try {
+        await img.decode();
+    } catch {
+        throw loadError(file);
+    }
+    if (!img.naturalWidth) throw loadError(file);
+    return new StillClip(img, seconds);
+}
+
+// Imagen fija con "reloj" propio: avanza en tiempo real mientras está en reproducción.
+export class StillClip extends EventTarget {
+    constructor(img, seconds) {
+        super();
+        this.isStill = true;
+        this.image = img;
+        this.videoWidth = img.naturalWidth;
+        this.videoHeight = img.naturalHeight;
+        this.duration = seconds;
+        this.readyState = 4;
+        this.muted = true;
+        this._offset = 0;
+        this._since = 0;
+        this._playing = false;
+    }
+    get currentTime() {
+        const t = this._playing ? this._offset + (performance.now() - this._since) / 1000 : this._offset;
+        return Math.min(t, this.duration);
+    }
+    set currentTime(t) {
+        this._offset = Math.max(0, Math.min(t, this.duration));
+        this._since = performance.now();
+        setTimeout(() => this.dispatchEvent(new Event("seeked")));
+    }
+    get ended() {
+        return this.currentTime >= this.duration;
+    }
+    play() {
+        if (!this._playing) {
+            this._since = performance.now();
+            this._playing = true;
+        }
+        return Promise.resolve();
+    }
+    pause() {
+        this._offset = this.currentTime;
+        this._playing = false;
+    }
+}
+
+// Tamaños de salida. "auto" = como el clip A (lado largo máx. 1920 px).
+export const SIZES = {
+    auto: null,
+    "1920x1080": { w: 1920, h: 1080 },
+    "1280x720": { w: 1280, h: 720 },
+    "1080x1920": { w: 1080, h: 1920 },
+    "1080x1350": { w: 1080, h: 1350 },
+    "1080x1080": { w: 1080, h: 1080 },
+};
+
+export function outputSize(clip, preset = "auto", maxLongSide = MAX_LONG_SIDE) {
+    if (SIZES[preset]) return { ...SIZES[preset] };
+    let w = clip?.videoWidth || 1280;
+    let h = clip?.videoHeight || 720;
     const s = Math.min(1, maxLongSide / Math.max(w, h));
     // los códecs piden dimensiones pares
     w = Math.round((w * s) / 2) * 2;
@@ -35,15 +110,48 @@ export function outputSize(video, maxLongSide = MAX_LONG_SIDE) {
     return { w, h };
 }
 
-// Dibuja la fuente cubriendo todo el lienzo (como "object-fit: cover")
-function drawCover(ctx, src, w, h) {
+// Bitrate proporcional a los píxeles (≈12 Mbps en 1920×1080), mínimo 2 Mbps
+export const bitrateFor = (w, h) => Math.max(2_000_000, Math.round(w * h * FPS * 0.19));
+
+// Duración total del resultado en segundos (para mostrar el peso estimado)
+export function resultSeconds(a, b, duration, mode, handle) {
+    const d = Math.min(duration, a.duration, b.duration);
+    if (mode !== "segment") return a.duration + b.duration - d;
+    return Math.min(a.duration - d, handle) + Math.min(b.duration, d + handle);
+}
+
+// Dibuja la fuente en el lienzo según el ajuste:
+//  cover   = llena el cuadro y recorta lo que sobra
+//  contain = la muestra entera con barras negras
+//  blur    = la muestra entera sobre una copia ampliada y desenfocada (sin barras)
+let blurBuf = null;
+export function drawFit(ctx, src, w, h, fit = "cover") {
+    const img = src.isStill ? src.image : src;
     const sw = src.videoWidth || src.width;
     const sh = src.videoHeight || src.height;
     if (!sw || !sh) return;
-    const s = Math.max(w / sw, h / sh);
-    const dw = sw * s;
-    const dh = sh * s;
-    ctx.drawImage(src, (w - dw) / 2, (h - dh) / 2, dw, dh);
+    const cover = Math.max(w / sw, h / sh);
+    const contain = Math.min(w / sw, h / sh);
+    if (fit === "cover" || Math.abs(cover - contain) < 1e-3) {
+        ctx.drawImage(img, (w - sw * cover) / 2, (h - sh * cover) / 2, sw * cover, sh * cover);
+        return;
+    }
+    if (fit === "blur") {
+        // Desenfoque barato y compatible: reducir a 24 px y volver a ampliar suavizado
+        blurBuf ||= Object.assign(document.createElement("canvas"), { width: 24, height: 24 });
+        blurBuf.getContext("2d").drawImage(img, 0, 0, 24, 24);
+        ctx.save();
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(blurBuf, -w * 0.05, -h * 0.05, w * 1.1, h * 1.1);
+        ctx.fillStyle = "rgba(0,0,0,0.25)";
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+    } else {
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, w, h);
+    }
+    ctx.drawImage(img, (w - sw * contain) / 2, (h - sh * contain) / 2, sw * contain, sh * contain);
 }
 
 export function pickMimeType() {
@@ -68,11 +176,14 @@ function seek(v, t) {
 /**
  * Reproduce (y opcionalmente graba) A -> transición -> B.
  * opts: { a, b, canvas, transitionId, duration, mode: "full" | "segment", handle, record,
- *         audio: boolean, onProgress(fraction), signal (AbortSignal), bitrate }
+ *         audio: boolean, fit: "cover" | "contain" | "blur", onProgress(fraction), signal (AbortSignal), bitrate }
+ * a y b pueden ser <video> o StillClip (imagen fija).
  * Devuelve un Blob si record = true.
  */
 export async function run(opts) {
-    const { a, b, canvas, transitionId, mode = "full", handle = 1, record = false, audio = true, onProgress, signal } = opts;
+    const { a, b, canvas, transitionId, mode = "full", handle = 1, record = false, onProgress, signal, fit = "cover" } = opts;
+    // Sin audio si ninguno de los dos clips es un video (dos imágenes)
+    const audio = opts.audio !== false && !!opts.audioContext && !(a.isStill && b.isStill);
     const tr = getTransition(transitionId);
     const d = Math.min(opts.duration, a.duration, b.duration);
     const w = canvas.width;
@@ -99,13 +210,14 @@ export async function run(opts) {
     let ac, gA, gB, dest;
     if (audio) {
         ac = opts.audioContext;
-        const srcA = getSource(ac, a);
-        const srcB = getSource(ac, b);
+        // Una imagen no tiene sonido: su ganancia queda sin fuente (silencio)
+        const srcA = a.isStill ? null : getSource(ac, a);
+        const srcB = b.isStill ? null : getSource(ac, b);
         gA = ac.createGain();
         gB = ac.createGain();
         gB.gain.value = 0;
-        srcA.connect(gA);
-        srcB.connect(gB);
+        srcA?.connect(gA);
+        srcB?.connect(gB);
         if (record) {
             dest = ac.createMediaStreamDestination();
             gA.connect(dest);
@@ -128,14 +240,14 @@ export async function run(opts) {
         if (dest) dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
         recorder = new MediaRecorder(stream, {
             mimeType: mimeType || undefined,
-            videoBitsPerSecond: opts.bitrate || 12_000_000,
+            videoBitsPerSecond: opts.bitrate || bitrateFor(w, h),
             audioBitsPerSecond: 192_000,
         });
         recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     }
 
     // primer cuadro antes de arrancar para que el video no empiece en negro
-    drawCover(ctx, a, w, h);
+    drawFit(ctx, a, w, h, fit);
     if (recorder) recorder.start(250);
     await a.play();
 
@@ -155,11 +267,11 @@ export async function run(opts) {
                 b.play().catch(reject);
             }
             if (phase === 1) {
-                drawCover(ctx, a, w, h);
+                drawFit(ctx, a, w, h, fit);
             } else if (phase === 2) {
                 const p = Math.min(1, b.currentTime / d);
-                drawCover(cA, a, w, h);
-                drawCover(cB, b, w, h);
+                drawFit(cA, a, w, h, fit);
+                drawFit(cB, b, w, h, fit);
                 ctx.save();
                 ctx.clearRect(0, 0, w, h);
                 tr.draw(ctx, bufA, bufB, p, w, h, frame);
@@ -177,7 +289,7 @@ export async function run(opts) {
                     }
                 }
             } else {
-                drawCover(ctx, b, w, h);
+                drawFit(ctx, b, w, h, fit);
                 if (b.currentTime >= bOut || b.ended) return finish();
             }
             const elapsed = phase === 1 ? a.currentTime - aIn : aOut - aIn - d + b.currentTime;
